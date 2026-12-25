@@ -1,0 +1,59 @@
+name: Build tsudoku Linux AMD64 (IPv4 first)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - '**.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'tsudoku-ipv4-first.patch'
+      - '.github/workflows/build-linux-amd64.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.12'
+          cache: true
+
+      - name: Apply IPv4-first source changes
+        run: |
+          git apply --check tsudoku-ipv4-first.patch
+          git apply tsudoku-ipv4-first.patch
+          gofmt -w proxy/dial_ipv4.go proxy/server.go proxy/fallback.go proxy/socks.go proxy/udp.go
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build Linux AMD64
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          mkdir -p dist
+          go build -trimpath -ldflags='-s -w' -o dist/tsudoku-linux-amd64 ./cmd/tsudoku
+          file dist/tsudoku-linux-amd64
+          sha256sum dist/tsudoku-linux-amd64
+          go version -m dist/tsudoku-linux-amd64
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: tsudoku-linux-amd64-ipv4-first
+          path: dist/tsudoku-linux-amd64
+          if-no-files-found: error
+          retention-days: 14
