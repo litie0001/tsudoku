@@ -9,7 +9,7 @@ on:
       - '**.go'
       - 'go.mod'
       - 'go.sum'
-      - 'tsudoku-ipv4-first.patch'
+      - 'scripts/apply_ipv4_first.py'
       - '.github/workflows/build-linux-amd64.yml'
 
 permissions:
@@ -18,22 +18,21 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Set up Go
+      - name: Set up Go from go.mod toolchain
         uses: actions/setup-go@v5
         with:
-          go-version: '1.26.12'
+          go-version-file: go.mod
           cache: true
 
       - name: Apply IPv4-first source changes
         run: |
-          git apply --check tsudoku-ipv4-first.patch
-          git apply tsudoku-ipv4-first.patch
-          gofmt -w proxy/dial_ipv4.go proxy/server.go proxy/fallback.go proxy/socks.go proxy/udp.go
+          python3 scripts/apply_ipv4_first.py
+          gofmt -w proxy/dial_ipv4.go proxy/server.go proxy/fallback.go proxy/socks.go
 
       - name: Test
         run: go test ./...
